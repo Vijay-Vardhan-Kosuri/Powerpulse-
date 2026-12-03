@@ -1,3 +1,4 @@
+/** @component LoadingState — Consistent data-fetching spinner placeholder. */
 import React from "react";
 import { Loader2 } from "lucide-react";
 
