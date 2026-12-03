@@ -42,3 +42,14 @@ def inspect_dataframe(df: pd.DataFrame, preview_rows: int = 20) -> dict:
         "missing_counts": {str(c): int(df[c].isna().sum()) for c in df.columns},
         "preview": cleaned_records,
     }
+
+def get_file_metadata(file_path: str | Path) -> dict:
+    """Return size and format metadata for an uploaded tabular dataset."""
+    path = Path(file_path)
+    ext = path.suffix.lower()
+    return {
+        "file_name": path.name,
+        "extension": ext,
+        "is_supported": ext in ALLOWED_EXTENSIONS,
+        "size_bytes": path.stat().st_size if path.exists() else 0,
+    }
