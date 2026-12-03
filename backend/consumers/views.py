@@ -330,6 +330,18 @@ class BillingRecordViewSet(viewsets.ModelViewSet):
         )
         return Response(BillingRecordSerializer(record).data, status=status.HTTP_201_CREATED)
 
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        qs = self.get_queryset()
+        official = qs.filter(bill_type=BillingRecord.BillType.OFFICIAL_UTILITY_BILL)
+        estimates = qs.filter(bill_type=BillingRecord.BillType.ESTIMATED_PREDICTION)
+        return Response({
+            "official_count": official.count(),
+            "official_total_amount": round(float(official.aggregate(s=Sum("total_amount"))["s"] or 0.0), 2),
+            "estimate_count": estimates.count(),
+            "anomalous_count": qs.filter(is_anomalous_variation=True).count(),
+        })
+
     @action(detail=False, methods=["post"])
     def preview_slab_estimate(self, request):
         units_kwh = float(request.data.get("units_kwh", 0))
