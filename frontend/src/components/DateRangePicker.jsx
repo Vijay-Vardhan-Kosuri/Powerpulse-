@@ -1,3 +1,4 @@
+/** @component DateRangePicker — Start/end date range selector for analytics filtering. */
 import React from "react";
 
 export default function DateRangePicker({ startDate, endDate, onStartChange, onEndChange }) {
