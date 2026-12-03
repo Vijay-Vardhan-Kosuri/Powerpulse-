@@ -112,4 +112,14 @@ def validate_dataset(df: pd.DataFrame, column_mapping: dict[str, str] | None = N
     if report["invalid_consumption_rows"] > 0:
         report["issues"].append(f"Detected {report['invalid_consumption_rows']} rows with missing or invalid kWh values (<0 or >100,000).")
 
+    report["quality_score"] = compute_dataset_quality_score(report)
     return report
+
+
+def compute_dataset_quality_score(report: dict) -> float:
+    """Compute 0-100 quality score based on completeness, uniqueness, and validity."""
+    total = max(1, int(report.get("total_rows", 0)))
+    if not report.get("is_valid"):
+        return 0.0
+    bad = int(report.get("duplicate_rows", 0)) + int(report.get("invalid_date_rows", 0)) + int(report.get("invalid_consumption_rows", 0))
+    return round(max(0.0, 100.0 * (1.0 - min(1.0, bad / total))), 2)
