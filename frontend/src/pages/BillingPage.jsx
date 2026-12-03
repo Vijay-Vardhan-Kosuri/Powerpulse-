@@ -1,3 +1,4 @@
+/** @page BillingPage — Official utility bills, slab generation, and variation audit ledger. */
 import React, { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
