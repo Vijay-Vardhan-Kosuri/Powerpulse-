@@ -125,3 +125,130 @@ class AnomalyRecord(models.Model):
     notes = models.TextField(blank=True)
     is_synthetic_demo = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-detection_date", "-anomaly_score"]
+
+
+class HouseholdClusterResult(models.Model):
+    consumer = models.ForeignKey(Consumer, on_delete=models.CASCADE, related_name="cluster_results")
+    model_version = models.ForeignKey(ModelVersion, on_delete=models.CASCADE, related_name="cluster_results")
+    cluster_id = models.IntegerField()
+    cluster_label = models.CharField(max_length=120)
+    avg_daily_kwh = models.FloatField()
+    peak_ratio = models.FloatField(default=0.0)
+    variance_score = models.FloatField(default=0.0)
+    seasonal_index = models.FloatField(default=0.0)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["cluster_id", "-avg_daily_kwh"]
+
+
+class InspectionReport(models.Model):
+    class MeterCondition(models.TextChoices):
+        NORMAL = "NORMAL", "Normal"
+        TAMPERED_SUSPECTED = "TAMPERED_SUSPECTED", "Suspected Irregularity / Verification Needed"
+        DISPLAY_FAULT = "DISPLAY_FAULT", "Display Fault"
+        SEAL_BROKEN = "SEAL_BROKEN", "Seal Damaged"
+        BURNT_OR_DAMAGED = "BURNT_OR_DAMAGED", "Burnt or Damaged"
+
+    class StatusChoices(models.TextChoices):
+        ASSIGNED = "ASSIGNED", "Assigned"
+        IN_PROGRESS = "IN_PROGRESS", "In Progress"
+        COMPLETED = "COMPLETED", "Completed"
+        ESCALATED = "ESCALATED", "Escalated"
+
+    anomaly_record = models.ForeignKey(
+        AnomalyRecord, on_delete=models.SET_NULL, null=True, blank=True, related_name="inspections"
+    )
+    consumer = models.ForeignKey(Consumer, on_delete=models.CASCADE, related_name="inspections")
+    meter = models.ForeignKey(ElectricityMeter, on_delete=models.CASCADE, related_name="inspections")
+    inspector = models.ForeignKey(User, on_delete=models.CASCADE, related_name="assigned_inspections")
+    assigned_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_inspections"
+    )
+    scheduled_date = models.DateField(null=True, blank=True)
+    inspection_date = models.DateField(null=True, blank=True)
+    meter_condition = models.CharField(max_length=30, choices=MeterCondition.choices, default=MeterCondition.NORMAL)
+    observed_reading_kwh = models.FloatField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=StatusChoices.choices, default=StatusChoices.ASSIGNED)
+    findings = models.TextField(blank=True)
+    remarks = models.TextField(blank=True)
+    escalated_to_discom = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class EnergyRecommendation(models.Model):
+    class PriorityChoices(models.TextChoices):
+        LOW = "LOW", "Low"
+        MEDIUM = "MEDIUM", "Medium"
+        HIGH = "HIGH", "High"
+
+    consumer = models.ForeignKey(Consumer, on_delete=models.CASCADE, related_name="recommendations")
+    title = models.CharField(max_length=200)
+    recommendation_text = models.TextField()
+    reason = models.TextField()
+    category = models.CharField(max_length=40, default="USAGE_COMPARISON")
+    priority = models.CharField(max_length=20, choices=PriorityChoices.choices, default=PriorityChoices.MEDIUM)
+    estimated_savings_kwh = models.FloatField(default=0.0)
+    estimated_savings_pct = models.FloatField(default=0.0)
+    estimated_savings_note = models.CharField(
+        max_length=255,
+        default="Estimated potential savings based on historical usage patterns; savings are not guaranteed.",
+    )
+    relevant_period = models.CharField(max_length=60, blank=True)
+    is_acknowledged = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class Notification(models.Model):
+    class NotificationType(models.TextChoices):
+        ANOMALY_ALERT = "ANOMALY_ALERT", "Abnormal Consumption Alert"
+        HIGH_USAGE = "HIGH_USAGE", "High Electricity Usage"
+        BILL_INCREASE = "BILL_INCREASE", "Predicted Bill Increase"
+        PEAK_DEMAND = "PEAK_DEMAND", "Peak Demand Warning"
+        DATASET_STATUS = "DATASET_STATUS", "Dataset Processing"
+        MODEL_TRAINING = "MODEL_TRAINING", "Model Training"
+        INSPECTION_UPDATE = "INSPECTION_UPDATE", "Inspection Update"
+        SYSTEM = "SYSTEM", "System Notice"
+
+    class Severity(models.TextChoices):
+        INFO = "INFO", "Info"
+        WARNING = "WARNING", "Warning"
+        CRITICAL = "CRITICAL", "Critical"
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
+    organization = models.ForeignKey(
+        Organization, on_delete=models.CASCADE, null=True, blank=True, related_name="notifications"
+    )
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    notification_type = models.CharField(max_length=30, choices=NotificationType.choices, default=NotificationType.SYSTEM)
+    severity = models.CharField(max_length=20, choices=Severity.choices, default=Severity.INFO)
+    is_read = models.BooleanField(default=False, db_index=True)
+    related_resource_type = models.CharField(max_length=60, blank=True)
+    related_resource_id = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class SystemConfiguration(models.Model):
+    key = models.CharField(max_length=100, unique=True, db_index=True)
+    value = models.JSONField(default=dict)
+    description = models.TextField(blank=True)
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["key"]
