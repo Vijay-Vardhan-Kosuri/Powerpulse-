@@ -1,3 +1,4 @@
+/** @component FileUpload — Drag-and-drop CSV and Excel dataset uploader. */
 import React, { useRef, useState } from "react";
 import { FileSpreadsheet, UploadCloud } from "lucide-react";
 
