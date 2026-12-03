@@ -421,6 +421,7 @@ class ConsumptionAnalyticsView(APIView):
 
         return Response({
             "empty": False,
+            "date_bounds": {"start": str(df["reading_date"].min().date()), "end": str(df["reading_date"].max().date())},
             "total_records": int(len(df)),
             "total_kwh": round(float(df["consumption_kwh"].sum()), 2),
             "avg_kwh": round(float(df["consumption_kwh"].mean()), 2),
