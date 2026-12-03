@@ -1,3 +1,4 @@
+/** @page MLModelsPage — ML model training, version activation, metrics, and feature importance. */
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Play } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
