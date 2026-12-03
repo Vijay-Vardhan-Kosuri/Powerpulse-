@@ -41,6 +41,7 @@ class Consumer(models.Model):
         indexes = [
             models.Index(fields=["organization", "category"]),
             models.Index(fields=["service_area", "is_active"]),
+            models.Index(fields=["organization", "category", "is_active"], name="idx_cons_org_cat_act"),
         ]
 
     def __str__(self):
