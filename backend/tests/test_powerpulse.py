@@ -370,3 +370,13 @@ def test_08_ds_eda_and_hourly_profile_diagnostics(self):
         ])
         profile = compute_hourly_profile(df)
         self.assertEqual(len(profile), 2)
+
+def test_09_anomaly_risk_summary_and_cluster_distribution(self):
+        from datascience.anomaly_detection import summarize_anomaly_risks
+        from datascience.clustering import get_cluster_distribution
+
+        risks = summarize_anomaly_risks([{"risk_level": "HIGH"}, {"risk_level": "HIGH"}, {"risk_level": "CRITICAL"}])
+        self.assertEqual(risks["HIGH"], 2)
+        self.assertEqual(risks["CRITICAL"], 1)
+        dist = get_cluster_distribution([{"cluster_label": "Low"}, {"cluster_label": "Low"}, {"cluster_label": "High"}])
+        self.assertEqual(dist["Low"], 2)
