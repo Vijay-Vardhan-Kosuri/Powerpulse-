@@ -1,3 +1,4 @@
+/** @page RecommendationsPage — Data-driven energy-saving recommendations with estimated savings. */
 import React, { useEffect, useState } from "react";
 import { Check, Lightbulb, RefreshCw } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
