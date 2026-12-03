@@ -77,3 +77,9 @@ All protected endpoints require header:
 | GET | `/api/reports/export/` | `reports.generate` | Export 8 report types in `csv`, `xlsx`, or `pdf` |
 | GET/POST | `/api/notifications/` | Authenticated | View and mark notifications as read |
 | GET/PATCH | `/api/system-settings/` | Super Admin only | Manage global ML/system parameters |
+
+## 6. Supported ML Algorithms & Evaluation Metrics
+- **Bill Prediction**: `LINEAR_REGRESSION`, `RANDOM_FOREST`, `XGBOOST` (evaluated via `MAE`, `RMSE`, `R2`, `MAPE`)
+- **Demand Forecasting**: `MOVING_AVERAGE`, `EXPONENTIAL_SMOOTHING`, `SARIMA`, `RANDOM_FOREST`, `GRADIENT_BOOSTING` (`MAE`, `RMSE`, `MAPE`)
+- **Anomaly Detection**: `ISOLATION_FOREST`, `LOCAL_OUTLIER_FACTOR`, `STATISTICAL_ZSCORE` (risk tiers `LOW`..`CRITICAL`)
+- **Household Clustering**: `KMEANS` (`SILHOUETTE_SCORE` + centroid characterization)
