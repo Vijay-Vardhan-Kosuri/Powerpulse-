@@ -1,3 +1,4 @@
+/** @component NotificationPanel — Alert inbox component with severity pills and mark-read actions. */
 import React from "react";
 import { Bell, CheckCheck } from "lucide-react";
 
