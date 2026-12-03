@@ -260,3 +260,13 @@ def scope_consumers_queryset(user, queryset):
     if user.organization_id:
         return queryset.filter(organization_id=user.organization_id)
     return queryset.none()
+
+
+def get_role_permission_summary(role_code: str) -> dict:
+    """Return permission count and module breakdown for a given RBAC role code."""
+    codes = ROLE_DEFAULT_PERMISSIONS.get(role_code, [])
+    modules = {}
+    for code, _name, module, _desc in PERMISSION_CATALOG:
+        if code in codes:
+            modules.setdefault(module, []).append(code)
+    return {"role_code": role_code, "total_permissions": len(codes), "modules": modules}
