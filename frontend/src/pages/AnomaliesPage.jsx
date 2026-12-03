@@ -1,3 +1,4 @@
+/** @page AnomaliesPage — Abnormal consumption detection runner and verification workflow. */
 import React, { useEffect, useState } from "react";
 import { Play, ShieldAlert } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
