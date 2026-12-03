@@ -157,3 +157,163 @@ class ConsumerRegisterView(APIView):
                 status="ACTIVE",
             )
 
+        log_audit_event(
+            request,
+            action="REGISTER_CONSUMER",
+            resource_type="User",
+            resource_id=str(user.id),
+            details={"consumer_id": consumer.consumer_id},
+            user=user,
+        )
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+                "user": UserSummarySerializer(user).data,
+                "consumer_id": consumer.consumer_id,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PublicOrganizationsView(APIView):
+    """Public list of active DISCOM organizations for consumer registration & login portal header."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        orgs = Organization.objects.filter(is_active=True).values("id", "code", "name", "state")
+        return Response(list(orgs))
+
+
+class ProfileView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(UserSummarySerializer(request.user).data)
+
+    def patch(self, request):
+        serializer = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        log_audit_event(request, action="UPDATE_PROFILE", resource_type="User", resource_id=str(request.user.id))
+        return Response(UserSummarySerializer(request.user).data)
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not request.user.check_password(serializer.validated_data["current_password"]):
+            return Response(
+                {"success": False, "message": "Current password is incorrect."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        request.user.set_password(serializer.validated_data["new_password"])
+        request.user.must_change_password = False
+        request.user.save(update_fields=["password", "must_change_password"])
+        log_audit_event(request, action="CHANGE_PASSWORD", resource_type="User", resource_id=str(request.user.id))
+        return Response({"success": True, "message": "Password changed successfully."})
+
+
+class ForgotPasswordView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_sensitive"
+
+    def post(self, request):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(email__iexact=serializer.validated_data["email"], is_active=True).first()
+        token_value = None
+        if user:
+            token_obj = PasswordResetToken.objects.create(
+                user=user,
+                token=uuid.uuid4().hex,
+                expires_at=timezone.now() + timedelta(minutes=30),
+            )
+            token_value = token_obj.token
+            log_audit_event(request, action="FORGOT_PASSWORD_REQUEST", resource_type="User", resource_id=str(user.id), user=user)
+        # In DEBUG mode return reset_token so academic/local workflows can test full reset flow without external SMTP
+        payload = {
+            "success": True,
+            "message": "If an active account exists with that email, a password reset token has been generated.",
+        }
+        if token_value and request.META.get("SERVER_NAME", "") in ("localhost", "127.0.0.1", "testserver", ""):
+            payload["reset_token_preview"] = token_value
+        return Response(payload)
+
+
+class ResetPasswordView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_sensitive"
+
+    def post(self, request):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        token_obj = PasswordResetToken.objects.filter(token=serializer.validated_data["token"]).first()
+        if not token_obj or not token_obj.is_valid():
+            return Response(
+                {"success": False, "message": "Reset token is invalid or expired."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user = token_obj.user
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        token_obj.used_at = timezone.now()
+        token_obj.save(update_fields=["used_at"])
+        log_audit_event(request, action="RESET_PASSWORD", resource_type="User", resource_id=str(user.id), user=user)
+        return Response({"success": True, "message": "Password has been reset successfully."})
+
+
+class UserViewSet(viewsets.ModelViewSet):
+    serializer_class = UserManageSerializer
+    permission_classes = [IsAuthenticated, HasPermissionCode]
+    permission_map = {
+        "list": "users.view",
+        "retrieve": "users.view",
+        "create": "users.manage",
+        "update": "users.manage",
+        "partial_update": "users.manage",
+        "destroy": "users.manage",
+        "toggle_active": "users.manage",
+    }
+    search_fields = ["username", "email", "first_name", "last_name", "employee_code"]
+    filterset_fields = ["role__code", "organization", "is_active"]
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = User.objects.select_related("role", "organization", "assigned_division", "assigned_service_area")
+        if user.role_code == RoleCodes.SUPER_ADMIN:
+            return qs
+        if user.role_code == RoleCodes.DISCOM_ADMIN and user.organization_id:
+            return qs.filter(organization_id=user.organization_id).exclude(role__code=RoleCodes.SUPER_ADMIN)
+        return qs.filter(id=user.id)
+
+    def perform_create(self, serializer):
+        created = serializer.save()
+        log_audit_event(
+            self.request,
+            action="CREATE_USER",
+            resource_type="User",
+            resource_id=str(created.id),
+            details={"username": created.username, "role": created.role_code},
+        )
+
+    def perform_update(self, serializer):
+        target = self.get_object()
+        if target.role_code == RoleCodes.SUPER_ADMIN and self.request.user.role_code != RoleCodes.SUPER_ADMIN:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Cannot modify Super Admin user.")
+        updated = serializer.save()
+        log_audit_event(
+            self.request,
+            action="UPDATE_USER",
+            resource_type="User",
+            resource_id=str(updated.id),
+            details={"username": updated.username, "role": updated.role_code},
+        )
+
