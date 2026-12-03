@@ -344,3 +344,13 @@ class PowerPulseFullSystemTests(APITestCase):
         )
         self.assertEqual(mr.status_code, 201)
         self.assertEqual(mr.data["units_consumed"], 25.0)
+
+    def test_07_rbac_summary_tariff_validator_and_quality_score(self):
+        from accounts.rbac import get_role_permission_summary
+        from consumers.services import DEFAULT_SLABS_BY_CATEGORY, validate_tariff_slabs
+        summary = get_role_permission_summary(RoleCodes.DISCOM_ADMIN)
+        self.assertGreater(summary["total_permissions"], 10)
+        self.assertTrue(validate_tariff_slabs(DEFAULT_SLABS_BY_CATEGORY["RESIDENTIAL"]))
+        bad_df = pd.DataFrame([{"Consumer ID": "A", "Date": "2026-01-01", "Electricity Consumption (kWh)": 10.0}])
+        val = validate_dataset(bad_df)
+        self.assertEqual(val["quality_score"], 100.0)
