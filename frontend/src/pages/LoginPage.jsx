@@ -1,3 +1,4 @@
+/** @page LoginPage — Utility portal login, consumer self-registration, and password recovery. */
 import React, { useEffect, useState } from "react";
 import { KeyRound, Lock, ShieldCheck, UserPlus, Zap } from "lucide-react";
 import { useNavigate } from "react-router-dom";
