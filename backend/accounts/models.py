@@ -76,3 +76,82 @@ class Organization(models.Model):
         return f"{self.code} - {self.name}"
 
 
+class OperationalDivision(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="divisions")
+    code = models.CharField(max_length=40, db_index=True)
+    name = models.CharField(max_length=150)
+    district = models.CharField(max_length=120)
+    head_name = models.CharField(max_length=120, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("organization", "code")
+        ordering = ["organization__code", "name"]
+
+    def __str__(self):
+        return f"{self.organization.code}/{self.code} - {self.name}"
+
+
+class ServiceArea(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="service_areas")
+    division = models.ForeignKey(OperationalDivision, on_delete=models.CASCADE, related_name="service_areas")
+    code = models.CharField(max_length=40, db_index=True)
+    name = models.CharField(max_length=150)
+    substation_name = models.CharField(max_length=150, blank=True)
+    feeder_code = models.CharField(max_length=60, blank=True)
+    pincode = models.CharField(max_length=20, blank=True)
+    peak_capacity_kw = models.FloatField(default=5000.0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("organization", "code")
+        ordering = ["organization__code", "name"]
+
+    def __str__(self):
+        return f"{self.code} - {self.name}"
+
+
+class User(AbstractUser):
+    email = models.EmailField(unique=True, db_index=True)
+    phone = models.CharField(max_length=20, blank=True)
+    role = models.ForeignKey(
+        Role,
+        on_delete=models.PROTECT,
+        related_name="users",
+        null=True,
+        blank=True,
+    )
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.SET_NULL,
+        related_name="users",
+        null=True,
+        blank=True,
+    )
+    assigned_division = models.ForeignKey(
+        OperationalDivision,
+        on_delete=models.SET_NULL,
+        related_name="assigned_users",
+        null=True,
+        blank=True,
+    )
+    assigned_service_area = models.ForeignKey(
+        ServiceArea,
+        on_delete=models.SET_NULL,
+        related_name="assigned_users",
+        null=True,
+        blank=True,
+    )
+    department = models.CharField(max_length=120, blank=True)
+    employee_code = models.CharField(max_length=50, blank=True)
+    must_change_password = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    REQUIRED_FIELDS = ["email"]
+
+    class Meta:
+        ordering = ["-created_at"]
+
