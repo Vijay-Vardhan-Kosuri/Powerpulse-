@@ -1,3 +1,4 @@
+/** @page OrganizationsPage — DISCOM organizations, operational divisions, and feeder service areas. */
 import React, { useEffect, useState } from "react";
 import { Building2, Plus } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
