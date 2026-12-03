@@ -64,6 +64,17 @@ class MLModelViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_fields = ["task_type", "algorithm", "is_active"]
 
     @action(detail=False, methods=["get"])
+    def supported_algorithms(self, request):
+        from datascience.bill_prediction import get_supported_bill_algorithms
+        from datascience.demand_forecasting import get_supported_forecast_models
+        from datascience.anomaly_detection import ANOMALY_METHODS
+        return Response({
+            "bill_prediction": get_supported_bill_algorithms(),
+            "demand_forecasting": get_supported_forecast_models(),
+            "anomaly_detection": list(ANOMALY_METHODS),
+        })
+
+    @action(detail=False, methods=["get"])
     def versions(self, request):
         qs = ModelVersion.objects.select_related("ml_model", "trained_by").prefetch_related("evaluations")
         task_type = request.query_params.get("task_type")
