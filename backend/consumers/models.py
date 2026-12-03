@@ -163,6 +163,9 @@ class MeterReading(models.Model):
 
     class Meta:
         ordering = ["-reading_date", "-created_at"]
+        indexes = [
+            models.Index(fields=["consumer", "-reading_date"], name="idx_mr_cons_dt"),
+        ]
 
 
 class BillingRecord(models.Model):
@@ -207,6 +210,7 @@ class BillingRecord(models.Model):
         indexes = [
             models.Index(fields=["consumer", "billing_year", "billing_month"]),
             models.Index(fields=["bill_type", "is_anomalous_variation"]),
+            models.Index(fields=["organization", "billing_year", "billing_month", "status"], name="idx_bill_org_ym_st"),
         ]
 
     def __str__(self):
