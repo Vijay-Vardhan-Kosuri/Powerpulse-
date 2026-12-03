@@ -113,3 +113,118 @@ class PowerPulseFullSystemTests(APITestCase):
                         meter=m,
                         reading_date=d,
                         reading_time=time(19, 0),
+                        consumption_kwh=val,
+                        tariff_rate=5.5,
+                        estimated_cost=round(val * 5.5, 2),
+                        temperature_c=29.0 + (i % 5),
+                        humidity_pct=55.0,
+                        day_of_week=d.weekday(),
+                        is_weekend=d.weekday() >= 5,
+                        month=d.month,
+                        year=d.year,
+                        is_peak_hour=True,
+                        is_synthetic_demo=True,
+                    )
+                )
+        ConsumptionRecord.objects.bulk_create(bulk)
+
+    def _auth_client(self, username, password="Password@123"):
+        from django.core.cache import cache
+        cache.clear()
+        client = APIClient()
+        res = client.post("/api/auth/login/", {"username": username, "password": password}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
+        return client, res.data
+
+    def test_01_authentication_and_public_registration_security(self):
+        client = APIClient()
+        reg_res = client.post(
+            "/api/auth/register/",
+            {
+                "username": "new_household",
+                "email": "new_household@test.local",
+                "password": "StrongPassword@2026",
+                "first_name": "Ravi",
+                "organization_id": self.org1.id,
+                "role": "SUPER_ADMIN",
+            },
+            format="json",
+        )
+        self.assertEqual(reg_res.status_code, 201)
+        self.assertEqual(reg_res.data["user"]["role_code"], RoleCodes.ELECTRICITY_CONSUMER)
+
+        forgot = client.post("/api/auth/forgot-password/", {"email": "new_household@test.local"}, format="json")
+        self.assertEqual(forgot.status_code, 200)
+        token = forgot.data["reset_token_preview"]
+
+        reset = client.post(
+            "/api/auth/reset-password/",
+            {"token": token, "new_password": "ResetPassword@2026"},
+            format="json",
+        )
+        self.assertEqual(reset.status_code, 200)
+
+        login_res = client.post(
+            "/api/auth/login/", {"username": "new_household", "password": "ResetPassword@2026"}, format="json"
+        )
+        self.assertEqual(login_res.status_code, 200)
+
+    def test_02_rbac_permissions_and_isolation(self):
+        c1_client, _ = self._auth_client("consumer1")
+        cons_list = c1_client.get("/api/consumers/")
+        self.assertEqual(cons_list.status_code, 200)
+        returned_ids = [c["consumer_id"] for c in cons_list.data["results"]]
+        self.assertEqual(returned_ids, ["ORG1-101"])
+
+        self.assertEqual(c1_client.get("/api/audit-logs/").status_code, 403)
+        self.assertEqual(c1_client.get("/api/users/").status_code, 403)
+        self.assertEqual(
+            c1_client.post("/api/ml/train-bill-model/", {"algorithm": "RANDOM_FOREST"}, format="json").status_code, 403
+        )
+
+        # Consumer benchmark comparison hides private individual households
+        comp_res = c1_client.get("/api/analytics/household-comparison/")
+        self.assertEqual(comp_res.status_code, 200)
+        self.assertEqual(comp_res.data["mode"], "CONSUMER_BENCHMARK")
+
+        # DISCOM Admin 1 isolation
+        d1_client, _ = self._auth_client("discom1")
+        d1_consumers = d1_client.get("/api/consumers/")
+        d1_ids = [c["consumer_id"] for c in d1_consumers.data["results"]]
+        self.assertIn("ORG1-101", d1_ids)
+        self.assertNotIn("ORG2-201", d1_ids)
+
+        roles_res = d1_client.get("/api/roles/")
+        sa_role_id = [r["id"] for r in roles_res.data["results"] if r["code"] == RoleCodes.SUPER_ADMIN][0]
+        bad_user = d1_client.post(
+            "/api/users/",
+            {"username": "rogue_admin", "email": "rogue@test.local", "password": "Password@123", "role": sa_role_id},
+            format="json",
+        )
+        self.assertEqual(bad_user.status_code, 400)
+        self.assertEqual(d1_client.get("/api/system-settings/").status_code, 403)
+
+        b_client, _ = self._auth_client("billing1")
+        self.assertEqual(b_client.post("/api/ml/train-bill-model/", {}, format="json").status_code, 403)
+
+    def test_03_all_seven_role_dashboards_return_live_data(self):
+        for uname, pwd in [
+            ("superadmin", "SuperAdmin@PowerPulse2026"),
+            ("discom1", "Password@123"),
+            ("scientist1", "Password@123"),
+            ("engineer1", "Password@123"),
+            ("billing1", "Password@123"),
+            ("inspector1", "Password@123"),
+            ("consumer1", "Password@123"),
+        ]:
+            cl, _ = self._auth_client(uname, pwd)
+            res = cl.get("/api/dashboard/summary/")
+            self.assertEqual(res.status_code, 200, f"Dashboard failed for {uname}: {res.content}")
+            self.assertIn("kpis", res.data)
+
+    def test_04_dataset_validation_preprocessing_and_upload_api(self):
+        raw_df = pd.DataFrame([
+            {"Consumer ID": "ORG1-101", "Date": "2026-05-01", "Electricity Consumption (kWh)": 12.5, "Temperature": 32},
+            {"Consumer ID": "ORG1-101", "Date": "2026-05-01", "Electricity Consumption (kWh)": 12.5, "Temperature": 32},
+            {"Consumer ID": "ORG1-101", "Date": "02/05/2026", "Electricity Consumption (kWh)": None, "Temperature": 33},
