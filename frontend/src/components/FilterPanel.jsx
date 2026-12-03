@@ -1,3 +1,4 @@
+/** @component FilterPanel — Structured multi-column filter panel with reset support. */
 import React from "react";
 import { Filter } from "lucide-react";
 
