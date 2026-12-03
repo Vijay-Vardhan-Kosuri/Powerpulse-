@@ -58,6 +58,7 @@ class ConsumptionRecordSerializer(serializers.ModelSerializer):
     consumer_name = serializers.CharField(source="consumer.full_name", read_only=True)
     consumer_category = serializers.CharField(source="consumer.category", read_only=True)
     service_area_name = serializers.CharField(source="consumer.service_area.name", read_only=True)
+    consumer_district = serializers.CharField(source="consumer.district", read_only=True)
     meter_code = serializers.CharField(source="meter.meter_id", read_only=True)
 
     class Meta:
