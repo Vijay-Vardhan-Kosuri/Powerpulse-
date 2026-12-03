@@ -1,3 +1,4 @@
+/** @component ChartContainer — Responsive Recharts wrapper card with institutional header. */
 import React from "react";
 
 export default function ChartContainer({ title, subtitle, rightSlot, heightClass = "h-72", children }) {
