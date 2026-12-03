@@ -1,3 +1,4 @@
+/** @component SearchBar — Debounce-ready search input with clear action. */
 import React from "react";
 import { Search, X } from "lucide-react";
 
