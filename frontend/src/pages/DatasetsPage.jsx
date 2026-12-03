@@ -1,3 +1,4 @@
+/** @page DatasetsPage — CSV/Excel dataset upload, column mapping, preprocessing, and export UI. */
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Download, Play, Upload } from "lucide-react";
 import apiClient, { API_BASE_URL, getApiErrorMessage } from "../api/client";
