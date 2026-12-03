@@ -123,3 +123,13 @@ def compute_dataset_quality_score(report: dict) -> float:
         return 0.0
     bad = int(report.get("duplicate_rows", 0)) + int(report.get("invalid_date_rows", 0)) + int(report.get("invalid_consumption_rows", 0))
     return round(max(0.0, 100.0 * (1.0 - min(1.0, bad / total))), 2)
+
+def summarize_validation_issues(report: dict) -> str:
+    """Format validation report findings into a single-line operational summary."""
+    if not report.get("is_valid"):
+        return f"Invalid schema: missing {', '.join(report.get('missing_required_fields', []))}"
+    return (
+        f"Rows={report.get('total_rows', 0)}, Duplicates={report.get('duplicate_rows', 0)}, "
+        f"InvalidDates={report.get('invalid_date_rows', 0)}, InvalidKwh={report.get('invalid_consumption_rows', 0)}, "
+        f"QualityScore={report.get('quality_score', 100.0)}%"
+    )
