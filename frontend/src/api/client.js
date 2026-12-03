@@ -105,3 +105,14 @@ export function getApiErrorMessage(err, fallback = "Operation failed. Please che
 
 export default apiClient;
 export { API_BASE_URL };
+
+export function triggerBlobDownload(blobData, filename) {
+  const url = window.URL.createObjectURL(new Blob([blobData]));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
