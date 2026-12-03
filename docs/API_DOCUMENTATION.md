@@ -83,3 +83,7 @@ All protected endpoints require header:
 - **Demand Forecasting**: `MOVING_AVERAGE`, `EXPONENTIAL_SMOOTHING`, `SARIMA`, `RANDOM_FOREST`, `GRADIENT_BOOSTING` (`MAE`, `RMSE`, `MAPE`)
 - **Anomaly Detection**: `ISOLATION_FOREST`, `LOCAL_OUTLIER_FACTOR`, `STATISTICAL_ZSCORE` (risk tiers `LOW`..`CRITICAL`)
 - **Household Clustering**: `KMEANS` (`SILHOUETTE_SCORE` + centroid characterization)
+
+## 7. Report Export Formats & Rate Limits
+- Export formats: `csv`, `xlsx` (OpenPyXL), and `pdf` (ReportLab A4 landscape).
+- Throttle limits: `anon: 60/minute`, `user: 300/minute`, `auth_sensitive: 15/minute`.
