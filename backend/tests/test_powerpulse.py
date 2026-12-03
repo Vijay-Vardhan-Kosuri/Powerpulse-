@@ -380,3 +380,17 @@ def test_09_anomaly_risk_summary_and_cluster_distribution(self):
         self.assertEqual(risks["CRITICAL"], 1)
         dist = get_cluster_distribution([{"cluster_label": "Low"}, {"cluster_label": "Low"}, {"cluster_label": "High"}])
         self.assertEqual(dist["Low"], 2)
+
+def test_10_recommendation_prioritizer_and_model_registry(self):
+        from datascience.bill_prediction import get_supported_bill_algorithms
+        from datascience.demand_forecasting import get_supported_forecast_models
+        from datascience.recommendations import prioritize_recommendations
+
+        ordered = prioritize_recommendations([
+            {"priority": "LOW", "estimated_savings_kwh": 5.0},
+            {"priority": "HIGH", "estimated_savings_kwh": 20.0},
+            {"priority": "HIGH", "estimated_savings_kwh": 35.0},
+        ])
+        self.assertEqual(ordered[0]["estimated_savings_kwh"], 35.0)
+        self.assertGreaterEqual(len(get_supported_bill_algorithms()), 3)
+        self.assertIn("SARIMA", get_supported_forecast_models())
