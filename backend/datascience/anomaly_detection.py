@@ -137,3 +137,12 @@ def detect_consumption_anomalies(
         "anomaly_rate_pct": round(len(anomalies) / len(df) * 100.0, 2),
         "anomalies": anomalies,
     }
+
+def summarize_anomaly_risks(anomalies: list[dict]) -> dict[str, int]:
+    """Summarize anomaly counts by risk classification tier."""
+    counts = {"LOW": 0, "MEDIUM": 0, "HIGH": 0, "CRITICAL": 0}
+    for item in anomalies:
+        tier = str(item.get("risk_level", "LOW")).upper()
+        if tier in counts:
+            counts[tier] += 1
+    return counts
