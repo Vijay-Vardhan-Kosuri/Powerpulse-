@@ -177,3 +177,11 @@ def preprocess_consumption_dataframe(
         "details": stats,
     })
     return df, stats, logs
+
+def clamp_outlier_kwh(series: pd.Series, upper_quantile: float = 0.995) -> pd.Series:
+    """Cap extreme positive kWh spikes at the specified upper quantile."""
+    numeric = pd.to_numeric(series, errors="coerce")
+    if numeric.dropna().empty:
+        return numeric
+    cap = float(numeric.quantile(upper_quantile))
+    return numeric.clip(lower=0.0, upper=cap)
