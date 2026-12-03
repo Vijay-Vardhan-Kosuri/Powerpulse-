@@ -30,3 +30,11 @@
 .utility-btn-secondary {
   @apply inline-flex items-center justify-center gap-2 rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors;
 }
+
+.utility-badge {
+  @apply inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide;
+}
+
+.utility-table-th {
+  @apply px-3.5 py-2.5 text-left font-bold uppercase tracking-wider text-slate-700 bg-slate-100;
+}
