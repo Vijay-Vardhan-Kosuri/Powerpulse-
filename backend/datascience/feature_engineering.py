@@ -193,3 +193,12 @@ def build_household_clustering_features(records_df: pd.DataFrame) -> pd.DataFram
     ).clip(0.2, 3.0)
     agg["cv_score"] = (agg["std_daily_kwh"] / agg["avg_daily_kwh"].replace(0, 1.0)).clip(0, 5.0)
     return agg
+
+def validate_feature_matrix(df: pd.DataFrame, feature_cols: list[str]) -> dict:
+    """Check engineered feature columns for missing or non-finite values."""
+    missing_cols = [c for c in feature_cols if c not in df.columns]
+    if missing_cols:
+        return {"valid": False, "missing_columns": missing_cols, "non_finite_counts": {}}
+    sub = df[feature_cols].apply(pd.to_numeric, errors="coerce")
+    non_finite = {c: int((~np.isfinite(sub[c])).sum()) for c in feature_cols if (~np.isfinite(sub[c])).any()}
+    return {"valid": len(non_finite) == 0, "missing_columns": [], "non_finite_counts": non_finite}
