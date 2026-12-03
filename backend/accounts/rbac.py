@@ -129,3 +129,134 @@ ROLE_DEFAULT_PERMISSIONS = {
         "notifications.view",
     ],
 }
+
+ROLE_DEFINITIONS = [
+    (RoleCodes.SUPER_ADMIN, "Super Admin", "Platform owner with unrestricted global authority across all DISCOMs, RBAC, ML, and system settings."),
+    (RoleCodes.DISCOM_ADMIN, "DISCOM Admin", "Distribution company administrator managing assigned organization consumers, divisions, staff, demand, and anomalies."),
+    (RoleCodes.DATA_SCIENTIST, "Data Scientist / ML Analyst", "Data science specialist managing dataset ingestion, EDA, feature engineering, ML model training, evaluation, and predictions."),
+    (RoleCodes.ELECTRICAL_ENGINEER, "Electrical Engineer / Grid Operations Officer", "Grid operations officer monitoring load demand, peak forecasts, high-risk areas, and operational anomaly alerts."),
+    (RoleCodes.BILLING_OFFICER, "Billing Officer", "Utility billing specialist managing consumer bills, slab estimations, bill anomaly reviews, and billing reports."),
+    (RoleCodes.FIELD_INSPECTOR, "Field Inspector", "Field officer inspecting assigned service areas, recording physical meter readings, and escalating suspicious anomalies."),
+    (RoleCodes.ELECTRICITY_CONSUMER, "Electricity Consumer", "Individual household or consumer viewing personal consumption, bill estimates, benchmarks, and energy-saving advice."),
+]
+
+
+def get_client_ip(request) -> str | None:
+    if request is None:
+        return None
+    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+    if x_forwarded_for:
+        return x_forwarded_for.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR")
+
+
+def log_audit_event(
+    request,
+    action: str,
+    resource_type: str,
+    resource_id: str = "",
+    details: dict | None = None,
+    status: str = AuditLog.StatusChoices.SUCCESS,
+    user=None,
+):
+    actor = user or (request.user if request and getattr(request, "user", None) and request.user.is_authenticated else None)
+    AuditLog.objects.create(
+        user=actor,
+        username_snapshot=actor.username if actor else "anonymous",
+        role_snapshot=actor.role_code if actor else "",
+        action=action,
+        resource_type=resource_type,
+        resource_id=str(resource_id or ""),
+        ip_address=get_client_ip(request),
+        details=details or {},
+        status=status,
+    )
+
+
+class HasPermissionCode(BasePermission):
+    """DRF permission checking required_permission or permission_map on view."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated or not user.is_active:
+            return False
+
+        # Check view-level action map first, then fallback to required_permission
+        perm_code = None
+        action = getattr(view, "action", None)
+        perm_map = getattr(view, "permission_map", None)
+        if perm_map and action and action in perm_map:
+            perm_code = perm_map[action]
+        elif hasattr(view, "required_permission"):
+            perm_code = view.required_permission
+
+        if perm_code is None:
+            return True
+
+        if isinstance(perm_code, (list, tuple)):
+            allowed = any(user.has_perm_code(p) for p in perm_code)
+        else:
+            allowed = user.has_perm_code(perm_code)
+
+        if not allowed:
+            log_audit_event(
+                request,
+                action="ACCESS_DENIED",
+                resource_type=view.__class__.__name__,
+                details={"required_permission": perm_code},
+                status=AuditLog.StatusChoices.DENIED,
+            )
+        return allowed
+
+
+class IsSuperAdmin(BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.is_active
+            and request.user.role_code == RoleCodes.SUPER_ADMIN
+        )
+
+
+def require_permissions(*perm_codes):
+    """Factory returning a DRF BasePermission class requiring any of the provided permission codes."""
+    class _RequiredPermission(BasePermission):
+        def has_permission(self, request, view):
+            user = request.user
+            if not user or not user.is_authenticated or not user.is_active:
+                return False
+            allowed = any(user.has_perm_code(code) for code in perm_codes)
+            if not allowed:
+                log_audit_event(
+                    request,
+                    action="ACCESS_DENIED",
+                    resource_type=view.__class__.__name__,
+                    details={"required_permissions": list(perm_codes)},
+                    status=AuditLog.StatusChoices.DENIED,
+                )
+            return allowed
+
+    return _RequiredPermission
+
+
+def is_global_role(user) -> bool:
+    return user.role_code in (RoleCodes.SUPER_ADMIN, RoleCodes.DATA_SCIENTIST)
+
+
+def scope_consumers_queryset(user, queryset):
+    """Enforce strict organization, service area, and consumer-level data isolation."""
+    role = user.role_code
+    if role in (RoleCodes.SUPER_ADMIN, RoleCodes.DATA_SCIENTIST):
+        return queryset
+    if role == RoleCodes.ELECTRICITY_CONSUMER:
+        return queryset.filter(user=user)
+    if role == RoleCodes.FIELD_INSPECTOR:
+        if user.assigned_service_area_id:
+            return queryset.filter(service_area_id=user.assigned_service_area_id)
+        if user.organization_id:
+            return queryset.filter(organization_id=user.organization_id)
+        return queryset.none()
+    if user.organization_id:
+        return queryset.filter(organization_id=user.organization_id)
+    return queryset.none()
