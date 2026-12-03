@@ -1,3 +1,4 @@
+/** @page MeterReadingsPage — Physical meter reading submission and audit log. */
 import React, { useEffect, useState } from "react";
 import { Gauge } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
