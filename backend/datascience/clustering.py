@@ -117,3 +117,11 @@ def run_household_clustering(
         "clusters": clusters_meta,
         "assignments": assignments,
     }
+
+def get_cluster_distribution(assignments: list[dict]) -> dict[str, int]:
+    """Count assigned households per characterized cluster label."""
+    dist: dict[str, int] = {}
+    for row in assignments:
+        lbl = str(row.get("cluster_label", "Unassigned"))
+        dist[lbl] = dist.get(lbl, 0) + 1
+    return dist
