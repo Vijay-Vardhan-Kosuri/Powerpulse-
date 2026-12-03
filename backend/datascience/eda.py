@@ -98,3 +98,23 @@ def compute_eda_summary(df: pd.DataFrame) -> dict:
         "monthly_pattern": monthly_pattern,
         "weekend_comparison": weekend_comparison,
     }
+
+def compute_hourly_profile(df: pd.DataFrame) -> list[dict]:
+    """Compute average and max kWh grouped by reading hour when reading_time exists."""
+    if df.empty or "reading_time" not in df.columns or not df["reading_time"].notna().any():
+        return []
+    t_df = df[df["reading_time"].notna()].copy()
+    t_df["hour"] = pd.to_datetime(t_df["reading_time"].astype(str), format="mixed", errors="coerce").dt.hour
+    t_df = t_df[t_df["hour"].notna()]
+    if t_df.empty:
+        return []
+    grp = t_df.groupby("hour")["consumption_kwh"].agg(["mean", "max", "count"]).reset_index().sort_values("hour")
+    return [
+        {
+            "hour": int(r["hour"]),
+            "avg_kwh": round(float(r["mean"]), 2),
+            "max_kwh": round(float(r["max"]), 2),
+            "records": int(r["count"]),
+        }
+        for _, r in grp.iterrows()
+    ]
