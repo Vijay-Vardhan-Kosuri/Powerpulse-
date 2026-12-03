@@ -131,3 +131,14 @@ def export_records_response(title: str, rows: list[dict], file_format: str = "cs
     resp["Content-Disposition"] = f'attachment; filename="{filename_prefix}.csv"'
     df.to_csv(resp, index=False)
     return resp
+
+def summarize_dataframe_coverage(df: pd.DataFrame) -> dict:
+    """Summarize record span and unique consumer coverage for a scoped DataFrame."""
+    if df.empty:
+        return {"rows": 0, "consumers": 0, "start_date": None, "end_date": None}
+    return {
+        "rows": int(len(df)),
+        "consumers": int(df["consumer_id"].nunique()) if "consumer_id" in df.columns else 0,
+        "start_date": str(df["reading_date"].min()),
+        "end_date": str(df["reading_date"].max()),
+    }
