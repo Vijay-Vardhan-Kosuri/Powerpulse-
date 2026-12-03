@@ -26,6 +26,10 @@ class ModelVersionSerializer(serializers.ModelSerializer):
     algorithm = serializers.CharField(source="ml_model.algorithm", read_only=True)
     trained_by_username = serializers.CharField(source="trained_by.username", read_only=True)
     evaluations = ModelEvaluationResultSerializer(many=True, read_only=True)
+    metric_summary = serializers.SerializerMethodField()
+
+    def get_metric_summary(self, obj):
+        return {e.metric_name: e.metric_value for e in obj.evaluations.all()}
 
     class Meta:
         model = ModelVersion
