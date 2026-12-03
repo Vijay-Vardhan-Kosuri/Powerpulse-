@@ -1,3 +1,4 @@
+/** @component ConfirmationDialog — Accessible modal confirmation dialog for account/system actions. */
 import React from "react";
 import { AlertTriangle } from "lucide-react";
 
