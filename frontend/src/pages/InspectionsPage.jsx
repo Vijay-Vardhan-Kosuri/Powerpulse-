@@ -1,3 +1,4 @@
+/** @page InspectionsPage — Field inspector meter verification reports and DISCOM escalation. */
 import React, { useEffect, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
