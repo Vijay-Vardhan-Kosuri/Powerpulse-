@@ -34,6 +34,9 @@ class DatasetUpload(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "status", "-created_at"], name="idx_ds_org_st_dt"),
+        ]
 
     def __str__(self):
         return f"{self.file_name} ({self.status})"
