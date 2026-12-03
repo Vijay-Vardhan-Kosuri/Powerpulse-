@@ -1,3 +1,4 @@
+/** @component DashboardLayout — Unified page shell combining ApplicationHeader, Sidebar, title strip, and footer. */
 import React, { useEffect, useState } from "react";
 import apiClient from "../api/client";
 import { useAuth } from "../context/AuthContext";
