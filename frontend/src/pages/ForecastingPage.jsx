@@ -1,3 +1,4 @@
+/** @page ForecastingPage — Multi-horizon time-series power demand and peak load forecasting. */
 import React, { useEffect, useState } from "react";
 import { Play, TrendingUp } from "lucide-react";
 import {
