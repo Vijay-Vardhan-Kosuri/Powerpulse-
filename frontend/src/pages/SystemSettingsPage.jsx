@@ -1,3 +1,4 @@
+/** @page SystemSettingsPage — Super Admin global forecasting and anomaly threshold configuration. */
 import React, { useEffect, useState } from "react";
 import { Save } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
