@@ -656,6 +656,16 @@ class InspectionReportViewSet(viewsets.ModelViewSet):
         report = serializer.save(assigned_by=user, inspector=inspector)
         log_audit_event(self.request, action="CREATE_INSPECTION", resource_type="InspectionReport", resource_id=str(report.id))
 
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        from django.db.models import Count
+        qs = self.get_queryset()
+        return Response({
+            "total": qs.count(),
+            "escalated": qs.filter(escalated_to_discom=True).count(),
+            "by_status": list(qs.values("status").annotate(count=Count("id"))),
+        })
+
     @action(detail=True, methods=["post"])
     def submit_report(self, request, pk=None):
         report = self.get_object()
