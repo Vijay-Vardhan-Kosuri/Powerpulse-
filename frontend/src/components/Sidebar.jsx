@@ -1,3 +1,4 @@
+/** @component Sidebar — Responsive collapsible utility sidebar drawer. */
 import React from "react";
 import { X } from "lucide-react";
 import NavigationMenu from "./NavigationMenu";
