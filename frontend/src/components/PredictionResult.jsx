@@ -1,3 +1,4 @@
+/** @component PredictionResult — Estimated monthly bill prediction card with non-official disclaimer and slab breakdown. */
 import React from "react";
 import { Calculator, Info } from "lucide-react";
 
