@@ -1,3 +1,4 @@
+/** @page ComparisonPage — Staff multi-household comparison and consumer privacy-safe benchmarks. */
 import React, { useEffect, useState } from "react";
 import {
   Bar,
