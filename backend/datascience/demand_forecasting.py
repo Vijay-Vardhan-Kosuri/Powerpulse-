@@ -216,3 +216,7 @@ def run_demand_forecast(
         "peak_demand_forecast": peak_forecast_day,
         "peak_hours_summary": peak_hours_summary,
     }
+
+def get_supported_forecast_models() -> list[str]:
+    """Return supported demand forecasting model identifiers."""
+    return list(FORECAST_ALGORITHMS)
