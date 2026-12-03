@@ -1,3 +1,4 @@
+/** @page AuditLogsPage — Super Admin immutable RBAC and API audit trail viewer. */
 import React, { useEffect, useState } from "react";
 import apiClient, { getApiErrorMessage } from "../api/client";
 import AlertPanel from "../components/AlertPanel";
