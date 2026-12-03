@@ -498,6 +498,15 @@ class AnomalyRecordViewSet(viewsets.ModelViewSet):
             consumer__in=allowed_consumers
         )
 
+    @action(detail=False, methods=["get"])
+    def risk_summary(self, request):
+        from django.db.models import Count
+        qs = self.get_queryset()
+        return Response({
+            "by_risk": list(qs.values("risk_level").annotate(count=Count("id"))),
+            "by_status": list(qs.values("investigation_status").annotate(count=Count("id"))),
+        })
+
     @action(detail=True, methods=["post"])
     def investigate(self, request, pk=None):
         anomaly = self.get_object()
