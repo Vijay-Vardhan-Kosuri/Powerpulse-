@@ -1,3 +1,4 @@
+/** @page AnalyticsPage — Multi-dimensional temporal, area, seasonal, and heatmap consumption analytics. */
 import React, { useEffect, useState } from "react";
 import {
   Area,
