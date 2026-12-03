@@ -1,3 +1,4 @@
+/** @page ReportsPage — Multi-format (CSV, Excel, PDF) utility report export center. */
 import React, { useState } from "react";
 import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
