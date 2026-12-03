@@ -1,3 +1,4 @@
+/** @page DashboardPage — Role-adaptive dynamic dashboard powered by live backend analytics. */
 import React, { useEffect, useState } from "react";
 import {
   Activity,
