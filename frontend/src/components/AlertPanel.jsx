@@ -1,3 +1,4 @@
+/** @component AlertPanel — Accessible status alert banner for info, warning, success, and errors. */
 import React from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
 
