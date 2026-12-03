@@ -1,3 +1,4 @@
+/** @component MetricCard — Utility KPI summary card with accent bar, Lucide icon, and unit display. */
 import React from "react";
 
 const TONE_CLASSES = {
