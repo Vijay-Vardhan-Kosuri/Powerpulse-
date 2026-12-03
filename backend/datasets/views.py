@@ -334,6 +334,8 @@ class DatasetUploadViewSet(viewsets.ModelViewSet):
     def export(self, request, pk=None):
         dataset = self.get_object()
         file_format = request.query_params.get("file_format", "csv").lower()
+        if file_format not in ("csv", "xlsx"):
+            return Response({"message": "Unsupported export format. Choose csv or xlsx."}, status=status.HTTP_400_BAD_REQUEST)
         qs = ConsumptionRecord.objects.filter(dataset_upload=dataset).select_related("consumer", "meter")
         rows = [
             {
