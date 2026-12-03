@@ -105,3 +105,24 @@ def calculate_slab_bill(units_kwh: float, tariff: TariffConfiguration | None = N
         "total_amount": total_amount,
         "slab_breakdown": breakdown,
     }
+
+
+def validate_tariff_slabs(slabs: list[dict]) -> bool:
+    """Verify slab tiers are ordered, non-negative, and contiguous."""
+    if not slabs:
+        raise ValueError("Tariff must define at least one kWh slab.")
+    ordered = sorted(slabs, key=lambda s: float(s.get("min_kwh", 0)))
+    prev_max = 0.0
+    for idx, s in enumerate(ordered):
+        low = float(s.get("min_kwh", 0))
+        high = s.get("max_kwh")
+        rate = float(s.get("rate_per_kwh", -1))
+        if low < 0 or rate < 0:
+            raise ValueError("Slab bounds and rates must be non-negative.")
+        if idx > 0 and low != prev_max:
+            raise ValueError(f"Slab gap or overlap detected at {low} kWh (expected {prev_max}).")
+        if high is not None:
+            if float(high) <= low:
+                raise ValueError("Slab max_kwh must exceed min_kwh.")
+            prev_max = float(high)
+    return True
