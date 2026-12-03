@@ -156,3 +156,161 @@ class UserManageSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["created_at"]
 
+    def validate_password(self, value):
+        validate_password(value)
+        return value
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        actor = request.user if request else None
+        target_role = attrs.get("role") or (self.instance.role if self.instance else None)
+        target_org = attrs.get("organization") if "organization" in attrs else (self.instance.organization if self.instance else None)
+
+        if actor and actor.role_code != RoleCodes.SUPER_ADMIN:
+            if target_role and target_role.code in (RoleCodes.SUPER_ADMIN, RoleCodes.DISCOM_ADMIN, RoleCodes.DATA_SCIENTIST):
+                raise serializers.ValidationError(
+                    {"role": "Only Super Admin can create or assign administrative or data-science roles."}
+                )
+            if actor.role_code == RoleCodes.DISCOM_ADMIN:
+                if target_org and target_org.id != actor.organization_id:
+                    raise serializers.ValidationError(
+                        {"organization": "DISCOM Admin can only manage users within their assigned organization."}
+                    )
+                if not target_org:
+                    attrs["organization"] = actor.organization
+        return attrs
+
+    def create(self, validated_data):
+        password = validated_data.pop("password", None)
+        if not password:
+            raise serializers.ValidationError({"password": "Password is required when creating a user."})
+        user = User(**validated_data)
+        user.set_password(password)
+        user.save()
+        if user.role:
+            request = self.context.get("request")
+            UserRoleAssignment.objects.create(
+                user=user,
+                role=user.role,
+                assigned_by=request.user if request else None,
+                notes="Created via user management",
+            )
+        return user
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop("password", None)
+        old_role = instance.role
+        for attr, val in validated_data.items():
+            setattr(instance, attr, val)
+        if password:
+            instance.set_password(password)
+        instance.save()
+        if instance.role and instance.role != old_role:
+            request = self.context.get("request")
+            UserRoleAssignment.objects.create(
+                user=instance,
+                role=instance.role,
+                assigned_by=request.user if request else None,
+                notes="Updated role via user management",
+            )
+        return instance
+
+
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        username_or_email = attrs.get("username", "").strip()
+        password = attrs.get("password", "")
+
+        user = authenticate(username=username_or_email, password=password)
+        if not user and "@" in username_or_email:
+            matched = User.objects.filter(email__iexact=username_or_email).first()
+            if matched:
+                user = authenticate(username=matched.username, password=password)
+
+        if not user:
+            raise serializers.ValidationError("Invalid username/email or password.")
+        if not user.is_active:
+            raise serializers.ValidationError("This user account has been deactivated.")
+        if not user.role:
+            raise serializers.ValidationError("No RBAC role assigned to this account. Contact administrator.")
+
+        refresh = RefreshToken.for_user(user)
+        return {
+            "user": user,
+            "access": str(refresh.access_token),
+            "refresh": str(refresh),
+        }
+
+
+class ConsumerRegisterSerializer(serializers.Serializer):
+    """Public registration strictly limited to Electricity Consumer accounts."""
+    username = serializers.CharField(max_length=150)
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, min_length=8)
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    organization_id = serializers.IntegerField()
+    consumer_id = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    household_type = serializers.CharField(max_length=40, required=False, default="2BHK")
+    district = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    address = serializers.CharField(max_length=300, required=False, allow_blank=True)
+
+    def validate_username(self, value):
+        if User.objects.filter(username__iexact=value).exists():
+            raise serializers.ValidationError("Username is already registered.")
+        return value
+
+    def validate_email(self, value):
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Email is already registered.")
+        return value
+
+    def validate_password(self, value):
+        validate_password(value)
+        return value
+
+    def validate_organization_id(self, value):
+        if not Organization.objects.filter(id=value, is_active=True).exists():
+            raise serializers.ValidationError("Selected electricity distribution organization does not exist.")
+        return value
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "email", "phone", "department"]
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_new_password(self, value):
+        validate_password(value)
+        return value
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_new_password(self, value):
+        validate_password(value)
+        return value
+
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AuditLog
+        fields = [
+            "id", "user", "username_snapshot", "role_snapshot", "action",
+            "resource_type", "resource_id", "ip_address", "details", "status", "created_at",
+        ]
