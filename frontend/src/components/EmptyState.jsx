@@ -1,3 +1,4 @@
+/** @component EmptyState — Structured empty-dataset placeholder card. */
 import React from "react";
 import { Inbox } from "lucide-react";
 
