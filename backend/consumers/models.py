@@ -104,3 +104,110 @@ class TariffConfiguration(models.Model):
         return f"{self.name} ({self.consumer_category})"
 
 
+class ConsumptionRecord(models.Model):
+    class QualityFlag(models.TextChoices):
+        VALID = "VALID", "Valid"
+        IMPUTED = "IMPUTED", "Imputed"
+        CORRECTED = "CORRECTED", "Corrected"
+
+    consumer = models.ForeignKey(Consumer, on_delete=models.CASCADE, related_name="consumption_records")
+    meter = models.ForeignKey(ElectricityMeter, on_delete=models.CASCADE, related_name="consumption_records")
+    dataset_upload = models.ForeignKey(
+        "datasets.DatasetUpload", on_delete=models.SET_NULL, null=True, blank=True, related_name="records"
+    )
+    reading_date = models.DateField(db_index=True)
+    reading_time = models.TimeField(null=True, blank=True)
+    consumption_kwh = models.FloatField()
+    tariff_rate = models.FloatField(default=5.5)
+    estimated_cost = models.FloatField(default=0.0)
+    temperature_c = models.FloatField(null=True, blank=True)
+    humidity_pct = models.FloatField(null=True, blank=True)
+    day_of_week = models.IntegerField(default=0)
+    is_weekend = models.BooleanField(default=False)
+    month = models.IntegerField(db_index=True)
+    year = models.IntegerField(db_index=True)
+    is_peak_hour = models.BooleanField(default=False)
+    is_synthetic_demo = models.BooleanField(default=False, db_index=True)
+    data_quality_flag = models.CharField(max_length=20, choices=QualityFlag.choices, default=QualityFlag.VALID)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-reading_date", "-reading_time"]
+        indexes = [
+            models.Index(fields=["consumer", "reading_date"]),
+            models.Index(fields=["year", "month"]),
+            models.Index(fields=["reading_date", "is_peak_hour"]),
+        ]
+
+    def __str__(self):
+        return f"{self.consumer.consumer_id} | {self.reading_date} | {self.consumption_kwh} kWh"
+
+
+class MeterReading(models.Model):
+    class SourceChoices(models.TextChoices):
+        MANUAL_INSPECTOR = "MANUAL_INSPECTOR", "Field Inspector"
+        SMART_METER = "SMART_METER", "Smart Meter"
+        CONSUMER_SELF = "CONSUMER_SELF", "Consumer Submission"
+        DATASET_IMPORT = "DATASET_IMPORT", "Dataset Import"
+
+    meter = models.ForeignKey(ElectricityMeter, on_delete=models.CASCADE, related_name="meter_readings")
+    consumer = models.ForeignKey(Consumer, on_delete=models.CASCADE, related_name="meter_readings")
+    recorded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="recorded_readings")
+    reading_date = models.DateField(db_index=True)
+    previous_reading_kwh = models.FloatField(default=0.0)
+    current_reading_kwh = models.FloatField()
+    units_consumed = models.FloatField()
+    reading_source = models.CharField(max_length=30, choices=SourceChoices.choices, default=SourceChoices.MANUAL_INSPECTOR)
+    remarks = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-reading_date", "-created_at"]
+
+
+class BillingRecord(models.Model):
+    class BillType(models.TextChoices):
+        OFFICIAL_UTILITY_BILL = "OFFICIAL_UTILITY_BILL", "Official Utility Bill"
+        ESTIMATED_PREDICTION = "ESTIMATED_PREDICTION", "Estimated Bill Prediction"
+
+    class BillStatus(models.TextChoices):
+        GENERATED = "GENERATED", "Generated"
+        PAID = "PAID", "Paid"
+        OVERDUE = "OVERDUE", "Overdue"
+        DISPUTED = "DISPUTED", "Disputed"
+        ESTIMATE_ONLY = "ESTIMATE_ONLY", "Estimate Only (Non-Official)"
+
+    bill_number = models.CharField(max_length=60, unique=True, db_index=True)
+    consumer = models.ForeignKey(Consumer, on_delete=models.CASCADE, related_name="bills")
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="bills")
+    tariff_config = models.ForeignKey(
+        TariffConfiguration, on_delete=models.SET_NULL, null=True, blank=True, related_name="bills"
+    )
+    billing_month = models.IntegerField()
+    billing_year = models.IntegerField()
+    total_units_kwh = models.FloatField()
+    energy_charges = models.FloatField()
+    fixed_charges = models.FloatField(default=0.0)
+    additional_charges = models.FloatField(default=0.0)
+    subsidy_amount = models.FloatField(default=0.0)
+    tax_amount = models.FloatField(default=0.0)
+    total_amount = models.FloatField()
+    previous_bill_amount = models.FloatField(null=True, blank=True)
+    slab_breakdown = models.JSONField(default=list, blank=True)
+    bill_type = models.CharField(max_length=30, choices=BillType.choices, default=BillType.OFFICIAL_UTILITY_BILL)
+    status = models.CharField(max_length=25, choices=BillStatus.choices, default=BillStatus.GENERATED)
+    is_anomalous_variation = models.BooleanField(default=False)
+    variation_notes = models.CharField(max_length=255, blank=True)
+    is_synthetic_demo = models.BooleanField(default=False)
+    generated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="generated_bills")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-billing_year", "-billing_month", "-created_at"]
+        indexes = [
+            models.Index(fields=["consumer", "billing_year", "billing_month"]),
+            models.Index(fields=["bill_type", "is_anomalous_variation"]),
+        ]
+
+    def __str__(self):
+        return f"{self.bill_number} ({self.bill_type})"
