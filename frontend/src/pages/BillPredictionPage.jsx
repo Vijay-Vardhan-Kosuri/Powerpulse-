@@ -1,3 +1,4 @@
+/** @page BillPredictionPage — ML regression monthly bill estimator with tariff slab breakdown. */
 import React, { useEffect, useState } from "react";
 import { Calculator } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
