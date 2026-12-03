@@ -1,3 +1,4 @@
+/** @component DataTable — Client-side sortable and paginated utility data table. */
 import React, { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ArrowUpDown } from "lucide-react";
 import EmptyState from "./EmptyState";
