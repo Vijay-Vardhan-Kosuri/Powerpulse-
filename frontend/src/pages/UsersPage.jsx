@@ -1,3 +1,4 @@
+/** @page UsersPage — User account creation, role assignment, and activation management. */
 import React, { useEffect, useState } from "react";
 import { Plus, UserCheck, UserX } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
