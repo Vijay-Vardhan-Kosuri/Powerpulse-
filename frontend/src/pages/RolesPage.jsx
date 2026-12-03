@@ -1,3 +1,4 @@
+/** @page RolesPage — Super Admin RBAC role and granular permission matrix editor. */
 import React, { useEffect, useState } from "react";
 import { Plus, ShieldCheck } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
