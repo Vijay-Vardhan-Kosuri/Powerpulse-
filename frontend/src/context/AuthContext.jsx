@@ -1,3 +1,4 @@
+/** @fileoverview JWT Session Provider & 7-Role RBAC Navigation Matrix for PowerPulse. */
 import React, { createContext, useContext, useEffect, useState } from "react";
 import apiClient from "../api/client";
 
