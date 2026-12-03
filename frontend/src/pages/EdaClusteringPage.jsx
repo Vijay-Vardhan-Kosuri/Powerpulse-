@@ -1,3 +1,4 @@
+/** @page EdaClusteringPage — Exploratory data analysis diagnostics and K-Means household clustering. */
 import React, { useEffect, useState } from "react";
 import { Play } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
