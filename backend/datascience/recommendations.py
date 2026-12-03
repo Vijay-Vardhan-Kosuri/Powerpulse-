@@ -167,3 +167,13 @@ def generate_consumer_recommendations(
         })
 
     return recs
+
+PRIORITY_RANK = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+
+
+def prioritize_recommendations(recs: list[dict]) -> list[dict]:
+    """Sort recommendations by priority severity then descending estimated kWh savings."""
+    return sorted(
+        recs,
+        key=lambda r: (PRIORITY_RANK.get(str(r.get("priority", "LOW")).upper(), 9), -float(r.get("estimated_savings_kwh", 0.0))),
+    )
