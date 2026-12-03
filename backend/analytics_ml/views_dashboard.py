@@ -612,6 +612,13 @@ class EnergyRecommendationViewSet(viewsets.ModelViewSet):
         return Response(EnergyRecommendationSerializer(rec).data)
 
 
+SUPPORTED_REPORT_TYPES = {
+    "monthly_consumption", "consumer_consumption", "area_consumption",
+    "bill_predictions", "anomaly_detection", "demand_forecasting",
+    "ml_performance", "energy_recommendations",
+}
+
+
 class ReportsExportView(APIView):
     """Generate and export structured reports in CSV, Excel, or PDF."""
     permission_classes = [IsAuthenticated, require_permissions("reports.generate", "billing.view_all", "analytics.view")]
