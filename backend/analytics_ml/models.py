@@ -86,6 +86,9 @@ class ForecastResult(models.Model):
 
     class Meta:
         ordering = ["forecast_date", "forecast_hour"]
+        indexes = [
+            models.Index(fields=["organization", "horizon_type", "forecast_date"], name="idx_fc_org_hz_dt"),
+        ]
 
 
 class AnomalyRecord(models.Model):
