@@ -129,6 +129,9 @@ class AnomalyRecord(models.Model):
 
     class Meta:
         ordering = ["-detection_date", "-anomaly_score"]
+        indexes = [
+            models.Index(fields=["risk_level", "investigation_status", "-detection_date"], name="idx_anom_risk_st_dt"),
+        ]
 
 
 class HouseholdClusterResult(models.Model):
@@ -241,6 +244,9 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["recipient", "is_read", "-created_at"], name="idx_notif_rec_rd_dt"),
+        ]
 
 
 class SystemConfiguration(models.Model):
