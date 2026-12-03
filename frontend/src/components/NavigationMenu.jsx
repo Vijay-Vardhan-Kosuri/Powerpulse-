@@ -1,3 +1,4 @@
+/** @component NavigationMenu — Role-grouped sidebar navigation menu driven by RBAC ROLE_NAV_CONFIG. */
 import React from "react";
 import * as LucideIcons from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
