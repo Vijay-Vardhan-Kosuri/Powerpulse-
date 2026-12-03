@@ -4,7 +4,13 @@ from django.urls import include, path
 
 
 def health_check(_request):
-    return JsonResponse({"status": "ok", "service": "PowerPulse Intelligence API"})
+    from django.db import connection
+    db_ok = True
+    try:
+        connection.ensure_connection()
+    except Exception:
+        db_ok = False
+    return JsonResponse({"status": "ok" if db_ok else "degraded", "service": "PowerPulse Intelligence API", "database": db_ok})
 
 
 urlpatterns = [
