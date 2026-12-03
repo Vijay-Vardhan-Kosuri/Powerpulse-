@@ -1,3 +1,4 @@
+/** @page ProfilePage — User profile editor and password update workflow. */
 import React, { useState } from "react";
 import apiClient, { getApiErrorMessage } from "../api/client";
 import AlertPanel from "../components/AlertPanel";
