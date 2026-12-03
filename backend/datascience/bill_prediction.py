@@ -133,3 +133,10 @@ def predict_monthly_consumption(artifact_path: str, feature_payload: dict) -> fl
         X_in = row
     pred = float(artifact["model"].predict(X_in)[0])
     return round(max(0.0, pred), 2)
+
+def get_supported_bill_algorithms() -> list[dict]:
+    """Return available regression algorithms for monthly consumption prediction."""
+    return [
+        {"code": k, "label": v, "available": (True if k != "XGBOOST" else HAS_XGBOOST)}
+        for k, v in SUPPORTED_ALGORITHMS.items()
+    ]
