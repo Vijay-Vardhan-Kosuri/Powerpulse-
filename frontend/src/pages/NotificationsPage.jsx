@@ -1,3 +1,4 @@
+/** @page NotificationsPage — In-application alert center with read status management. */
 import React, { useEffect, useState } from "react";
 import apiClient, { getApiErrorMessage } from "../api/client";
 import AlertPanel from "../components/AlertPanel";
