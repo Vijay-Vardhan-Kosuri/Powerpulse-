@@ -1,3 +1,4 @@
+/** @component ApplicationHeader — Institutional navy utility masthead with DISCOM badge, notification bell, and logout. */
 import React from "react";
 import { Bell, LogOut, Menu, Shield, UserCircle, Zap } from "lucide-react";
 import { useNavigate } from "react-router-dom";
