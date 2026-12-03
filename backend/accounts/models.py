@@ -154,6 +154,9 @@ class User(AbstractUser):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["role", "organization", "is_active"], name="idx_user_role_org_act"),
+        ]
 
     @property
     def role_code(self) -> str:
@@ -230,6 +233,7 @@ class AuditLog(models.Model):
         indexes = [
             models.Index(fields=["action", "created_at"]),
             models.Index(fields=["resource_type", "resource_id"]),
+            models.Index(fields=["user", "action", "-created_at"], name="idx_audit_usr_act_dt"),
         ]
 
     def __str__(self):
