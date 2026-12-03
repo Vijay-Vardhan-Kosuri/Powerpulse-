@@ -1,3 +1,4 @@
+/** @page ConsumersPage — Authorized consumer and electricity meter management registry. */
 import React, { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
