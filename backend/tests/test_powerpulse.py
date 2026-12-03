@@ -354,3 +354,19 @@ class PowerPulseFullSystemTests(APITestCase):
         bad_df = pd.DataFrame([{"Consumer ID": "A", "Date": "2026-01-01", "Electricity Consumption (kWh)": 10.0}])
         val = validate_dataset(bad_df)
         self.assertEqual(val["quality_score"], 100.0)
+
+def test_08_ds_eda_and_hourly_profile_diagnostics(self):
+        from datascience.eda import compute_hourly_profile
+        from datascience.ingestion import get_file_metadata
+        from datascience.preprocessing import clamp_outlier_kwh
+
+        meta = get_file_metadata("sample.csv")
+        self.assertTrue(meta["is_supported"])
+        clamped = clamp_outlier_kwh(pd.Series([10.0, 12.0, 15.0, 10000.0]), upper_quantile=0.75)
+        self.assertLess(clamped.max(), 10000.0)
+        df = pd.DataFrame([
+            {"reading_time": "09:00", "consumption_kwh": 4.2},
+            {"reading_time": "19:00", "consumption_kwh": 7.5},
+        ])
+        profile = compute_hourly_profile(df)
+        self.assertEqual(len(profile), 2)
