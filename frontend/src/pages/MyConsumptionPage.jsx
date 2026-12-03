@@ -1,3 +1,4 @@
+/** @page MyConsumptionPage — Consumer personal consumption history and self-reading submission. */
 import React, { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import apiClient, { getApiErrorMessage } from "../api/client";
