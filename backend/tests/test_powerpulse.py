@@ -228,3 +228,119 @@ class PowerPulseFullSystemTests(APITestCase):
             {"Consumer ID": "ORG1-101", "Date": "2026-05-01", "Electricity Consumption (kWh)": 12.5, "Temperature": 32},
             {"Consumer ID": "ORG1-101", "Date": "2026-05-01", "Electricity Consumption (kWh)": 12.5, "Temperature": 32},
             {"Consumer ID": "ORG1-101", "Date": "02/05/2026", "Electricity Consumption (kWh)": None, "Temperature": 33},
+            {"Consumer ID": "ORG1-101", "Date": "invalid-date", "Electricity Consumption (kWh)": 10.0, "Temperature": 30},
+            {"Consumer ID": "ORG1-101", "Date": "2026-05-03", "Electricity Consumption (kWh)": -5.0, "Temperature": 31},
+        ])
+        val = validate_dataset(raw_df)
+        self.assertTrue(val["is_valid"])
+        self.assertEqual(val["duplicate_rows"], 1)
+        self.assertEqual(val["invalid_date_rows"], 1)
+        self.assertEqual(val["invalid_consumption_rows"], 2)
+
+        clean_df, stats, _ = preprocess_consumption_dataframe(raw_df)
+        self.assertEqual(stats["duplicate_rows_removed"], 1)
+        self.assertEqual(stats["invalid_date_rows_dropped"], 1)
+        self.assertEqual(stats["imputed_rows"], 2)
+        self.assertEqual(len(clean_df), 3)
+
+        ds_client, _ = self._auth_client("scientist1")
+        csv_bytes = (
+            "Consumer ID,Meter ID,Date,Electricity Consumption (kWh),Consumer Category\n"
+            "ORG1-999,MTR-999,2026-05-01,11.2,RESIDENTIAL\n"
+            "ORG1-999,MTR-999,2026-05-02,13.4,RESIDENTIAL\n"
+        ).encode("utf-8")
+        up_file = SimpleUploadedFile("sample_upload.csv", csv_bytes, content_type="text/csv")
+        up_res = ds_client.post(
+            "/api/datasets/",
+            {"file": up_file, "organization": self.org1.id, "is_synthetic_demo": "true"},
+            format="multipart",
+        )
+        self.assertEqual(up_res.status_code, 201)
+        ds_id = up_res.data["dataset"]["id"]
+
+        proc_res = ds_client.post(f"/api/datasets/{ds_id}/process/", {}, format="json")
+        self.assertEqual(proc_res.status_code, 200)
+        self.assertEqual(proc_res.data["status"], "COMPLETED")
+        self.assertEqual(proc_res.data["valid_rows"], 2)
+
+    def test_05_ml_pipelines_prediction_forecasting_anomaly_clustering(self):
+        ds_client, _ = self._auth_client("scientist1")
+
+        eda_res = ds_client.get("/api/ml/eda/")
+        self.assertEqual(eda_res.status_code, 200)
+        self.assertGreaterEqual(eda_res.data["summary_stats"]["record_count"], 400)
+
+        train_res = ds_client.post("/api/ml/train-bill-model/", {"algorithm": "RANDOM_FOREST"}, format="json")
+        self.assertEqual(train_res.status_code, 201)
+        self.assertGreater(len(train_res.data["feature_importance"]), 0)
+
+        pred_res = ds_client.post(
+            "/api/ml/predict-bill/",
+            {"consumer_id": self.c1.id, "billing_month": 5, "billing_year": 2026},
+            format="json",
+        )
+        self.assertEqual(pred_res.status_code, 200)
+        self.assertEqual(pred_res.data["bill_type"], "ESTIMATED_PREDICTION")
+        self.assertGreater(pred_res.data["predicted_consumption_kwh"], 0)
+
+        fc_res = ds_client.post(
+            "/api/ml/forecast-demand/", {"algorithm": "GRADIENT_BOOSTING", "horizon_days": 7}, format="json"
+        )
+        self.assertEqual(fc_res.status_code, 201)
+        self.assertEqual(len(fc_res.data["forecast_series"]), 7)
+        self.assertIn("MAE", fc_res.data["metrics"])
+
+        an_res = ds_client.post(
+            "/api/ml/detect-anomalies/", {"method": "ISOLATION_FOREST", "contamination": 0.05}, format="json"
+        )
+        self.assertEqual(an_res.status_code, 200)
+        self.assertGreaterEqual(an_res.data["anomalies_detected"], 1)
+
+        cl_res = ds_client.post("/api/ml/cluster-households/", {"n_clusters": 3}, format="json")
+        self.assertEqual(cl_res.status_code, 201)
+        self.assertEqual(cl_res.data["n_clusters"], 3)
+        self.assertEqual(len(cl_res.data["assignments"]), 4)
+
+        tiny_df = pd.DataFrame([{"consumer_id": "X", "reading_date": "2026-01-01", "consumption_kwh": 5.0, "consumer_category": "RESIDENTIAL"}])
+        with self.assertRaises(InsufficientDataError):
+            train_bill_prediction_model(tiny_df)
+        with self.assertRaises(InsufficientDataError):
+            run_demand_forecast(tiny_df)
+        with self.assertRaises(InsufficientDataError):
+            run_household_clustering(tiny_df)
+
+    def test_06_billing_inspector_workflow_and_exports(self):
+        calc = calculate_slab_bill(320.0, category="RESIDENTIAL")
+        self.assertEqual(calc["total_units_kwh"], 320.0)
+        self.assertGreater(calc["energy_charges"], 0)
+
+        b_client, _ = self._auth_client("billing1")
+        bill_res = b_client.post(
+            "/api/bills/generate_monthly_bill/",
+            {"consumer_id": self.c1.id, "billing_month": 3, "billing_year": 2026},
+            format="json",
+        )
+        self.assertEqual(bill_res.status_code, 201)
+        self.assertEqual(bill_res.data["bill_type"], "OFFICIAL_UTILITY_BILL")
+
+        for fmt in ("csv", "xlsx", "pdf"):
+            rep = b_client.get(f"/api/reports/export/?report_type=monthly_consumption&file_format={fmt}")
+            self.assertEqual(rep.status_code, 200)
+            self.assertGreater(len(rep.content), 50)
+
+        # Field Inspector submits meter reading & escalates inspection
+        ins_client, _ = self._auth_client("inspector1")
+        mr = ins_client.post(
+            "/api/meter-readings/",
+            {
+                "consumer": self.c1.id,
+                "meter": self.m1.id,
+                "reading_date": "2026-05-10",
+                "previous_reading_kwh": 1000.0,
+                "current_reading_kwh": 1025.0,
+                "remarks": "Physical check OK",
+            },
+            format="json",
+        )
+        self.assertEqual(mr.status_code, 201)
+        self.assertEqual(mr.data["units_consumed"], 25.0)
