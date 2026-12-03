@@ -17,3 +17,13 @@ def load_model_artifact(artifact_path: str | Path) -> dict:
     if not path.exists():
         raise FileNotFoundError(f"Model artifact not found at '{artifact_path}'. Please train the model first.")
     return joblib.load(path)
+
+def list_saved_artifacts() -> list[dict]:
+    """List persisted joblib model artifacts in ML_ARTIFACTS_DIR."""
+    artifacts_dir = Path(settings.ML_ARTIFACTS_DIR)
+    if not artifacts_dir.exists():
+        return []
+    return [
+        {"file_name": p.name, "size_bytes": p.stat().st_size}
+        for p in sorted(artifacts_dir.glob("*.joblib"))
+    ]
